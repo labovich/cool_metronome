@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod flasher;
 mod i18n;
 mod icons;
 mod keymap;

@@ -27,6 +27,7 @@ pub enum Action {
     OpenOptions,
     OpenMeter,
     OpenPresets,
+    ToggleFlasher,
 }
 
 /// A key with exact modifiers (`ctrl` is Cmd on macOS).
@@ -89,6 +90,7 @@ pub const DEFAULT_KEYMAP: &[Binding] = &[
     bind(Key::O, false, false, false, Action::OpenOptions, false),
     bind(Key::M, false, false, false, Action::OpenMeter, false),
     bind(Key::P, false, false, false, Action::OpenPresets, false),
+    bind(Key::F, false, false, false, Action::ToggleFlasher, false),
     bind(
         Key::ArrowRight,
         false,

@@ -3,6 +3,24 @@
 
 app-title = Cool Metronome
 
+## Beat flasher
+
+flasher-title = Beat flasher
+flasher-toggle = Beat flasher
+flasher-reset = Reset position
+flasher-close = Close
+flasher-section = Beat flasher
+flasher-window = Window
+flasher-show = Show
+flasher-key-hint = (key F)
+flasher-colors = Colors
+flasher-downbeat = Downbeat
+flasher-beat = Beat
+flasher-tap = Tap
+flasher-number = Show the beat number
+flasher-offset = Visual offset
+flasher-offset-hint = Shows every beat indicator later (or earlier, below 0) so it matches what you hear, e.g. with Bluetooth headphones.
+
 ## Tray
 
 tray-show = Show window

@@ -1,4 +1,4 @@
-﻿//! User settings: one TOML file in the user profile, with a schema version.
+//! User settings: one TOML file in the user profile, with a schema version.
 //!
 //! - Windows: `%APPDATA%\CoolMetronome\settings.toml`
 //! - macOS: `~/Library/Application Support/CoolMetronome/settings.toml`
@@ -32,6 +32,7 @@ pub struct Settings {
     pub audio: AudioSettings,
     pub volume: VolumeSettings,
     pub sounds: SoundSettings,
+    pub flasher: FlasherSettings,
 }
 
 impl Default for Settings {
@@ -44,8 +45,93 @@ impl Default for Settings {
             audio: AudioSettings::default(),
             volume: VolumeSettings::default(),
             sounds: SoundSettings::default(),
+            flasher: FlasherSettings::default(),
         }
     }
+}
+
+/// The beat flasher window and the visual offset of all beat indicators.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FlasherSettings {
+    /// The window is open (it reopens with the app).
+    pub open: bool,
+    pub position: Option<[f32; 2]>,
+    pub size: Option<[f32; 2]>,
+    /// Colors as "#RRGGBB".
+    pub downbeat: String,
+    pub beat: String,
+    pub tap: String,
+    /// Show the beat number.
+    pub number: bool,
+    /// Beat indicators show the beat this many ms later (negative: earlier),
+    /// e.g. to match Bluetooth headphones.
+    pub offset_ms: i32,
+}
+
+impl Default for FlasherSettings {
+    fn default() -> Self {
+        Self {
+            open: false,
+            position: None,
+            size: None,
+            downbeat: "#FF8A3D".into(),
+            beat: "#C9CBD2".into(),
+            tap: "#4C9AFF".into(),
+            number: true,
+            offset_ms: 0,
+        }
+    }
+}
+
+impl FlasherSettings {
+    /// Largest visual offset either way, in ms.
+    pub const MAX_OFFSET_MS: i32 = 500;
+
+    pub fn downbeat_color(&self) -> egui::Color32 {
+        parse_color(&self.downbeat).unwrap_or(egui::Color32::from_rgb(0xFF, 0x8A, 0x3D))
+    }
+
+    pub fn beat_color(&self) -> egui::Color32 {
+        parse_color(&self.beat).unwrap_or(egui::Color32::from_rgb(0xC9, 0xCB, 0xD2))
+    }
+
+    pub fn tap_color(&self) -> egui::Color32 {
+        parse_color(&self.tap).unwrap_or(egui::Color32::from_rgb(0x4C, 0x9A, 0xFF))
+    }
+
+    pub fn offset_ms(&self) -> i32 {
+        self.offset_ms
+            .clamp(-Self::MAX_OFFSET_MS, Self::MAX_OFFSET_MS)
+    }
+
+    pub fn position(&self) -> Option<[f32; 2]> {
+        self.position
+            .filter(|p| p.iter().all(|v| v.is_finite() && v.abs() < 20_000.0))
+    }
+
+    pub fn size(&self) -> Option<[f32; 2]> {
+        self.size.filter(|s| {
+            s.iter()
+                .all(|v| v.is_finite() && (40.0..20_000.0).contains(v))
+        })
+    }
+}
+
+/// "#RRGGBB" → color.
+pub fn parse_color(hex: &str) -> Option<egui::Color32> {
+    let h = hex.trim().strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let v = u32::from_str_radix(h, 16).ok()?;
+    let [_, r, g, b] = v.to_be_bytes();
+    Some(egui::Color32::from_rgb(r, g, b))
+}
+
+/// Color → "#RRGGBB".
+pub fn color_hex(c: egui::Color32) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.r(), c.g(), c.b())
 }
 
 /// Options → Sound: own sound files; `None` is the built-in sound.
@@ -560,6 +646,13 @@ mod tests {
                 bell: Some("C:/Samples/cowbell.wav".into()),
                 ..SoundSettings::default()
             },
+            flasher: FlasherSettings {
+                open: true,
+                position: Some([900.0, 120.0]),
+                downbeat: "#112233".into(),
+                offset_ms: 120,
+                ..FlasherSettings::default()
+            },
         }
     }
 
@@ -657,6 +750,24 @@ mod tests {
         };
         assert_eq!(v.slots_db(), [0.0, VolumeSettings::MIN_DB, 0.0, -9.0]);
         assert!((v.pan() - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn flasher_colors() {
+        assert_eq!(
+            parse_color("#4c9aff"),
+            Some(egui::Color32::from_rgb(0x4C, 0x9A, 0xFF))
+        );
+        assert_eq!(parse_color("4c9aff"), None);
+        assert_eq!(parse_color("#12345"), None);
+        assert_eq!(color_hex(egui::Color32::from_rgb(1, 2, 255)), "#0102FF");
+        let f = FlasherSettings {
+            beat: "red".into(),
+            offset_ms: 9999,
+            ..FlasherSettings::default()
+        };
+        assert_eq!(f.beat_color(), egui::Color32::from_rgb(0xC9, 0xCB, 0xD2));
+        assert_eq!(f.offset_ms(), FlasherSettings::MAX_OFFSET_MS);
     }
 
     #[test]

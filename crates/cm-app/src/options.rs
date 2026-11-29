@@ -4,7 +4,8 @@
 use crate::i18n::I18n;
 use crate::player::Player;
 use crate::settings::{
-    AudioSettings, InterfaceSettings, SoundSettings, ThemeChoice, VolumeSettings,
+    AudioSettings, FlasherSettings, InterfaceSettings, SoundSettings, ThemeChoice, VolumeSettings,
+    color_hex,
 };
 use crate::theme::{self, Palette};
 use egui::{ComboBox, DragValue, Grid, Key, RichText, Slider, Ui, ViewportBuilder, ViewportId};
@@ -37,6 +38,7 @@ pub struct Editable<'a> {
     pub audio: &'a mut AudioSettings,
     pub volume: &'a mut VolumeSettings,
     pub sounds: &'a mut SoundSettings,
+    pub flasher: &'a mut FlasherSettings,
 }
 
 #[derive(Debug, Default)]
@@ -83,7 +85,10 @@ impl OptionsWindow {
                     self.tabs(ui, i18n, &p);
                     ui.add_space(10.0);
                     egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
-                        Tab::Interface => interface_tab(ui, edit.interface, i18n),
+                        Tab::Interface => {
+                            interface_tab(ui, edit.interface, i18n);
+                            flasher_section(ui, edit.flasher, i18n, &p);
+                        }
                         Tab::Audio => self.audio_tab(ui, edit.audio, player, i18n, &p),
                         Tab::Volume => volume_tab(ui, &mut edit, player, i18n),
                         Tab::Sound => sound_tab(ui, edit.sounds, player, i18n, &p),
@@ -423,4 +428,54 @@ fn sound_error_text(i18n: &I18n, e: &cm_audio::SampleError) -> String {
         E::Decode(d) => i18n.tr_args("sound-error-decode", &[("detail", d.as_str().into())]),
         E::Empty => i18n.tr("sound-error-empty"),
     }
+}
+
+/// Options → Interface: the beat flasher and the visual offset.
+fn flasher_section(ui: &mut Ui, f: &mut FlasherSettings, i18n: &I18n, p: &Palette) {
+    ui.add_space(18.0);
+    ui.label(RichText::new(i18n.tr("flasher-section")).font(theme::bold(14.0)));
+    ui.add_space(8.0);
+    Grid::new("flasher")
+        .num_columns(2)
+        .spacing([16.0, 12.0])
+        .show(ui, |ui| {
+            ui.label(i18n.tr("flasher-window"));
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut f.open, i18n.tr("flasher-show"));
+                ui.label(RichText::new(i18n.tr("flasher-key-hint")).color(p.text2));
+            });
+            ui.end_row();
+
+            ui.label(i18n.tr("flasher-colors"));
+            ui.horizontal(|ui| {
+                let mut colors = [
+                    ("flasher-downbeat", f.downbeat_color()),
+                    ("flasher-beat", f.beat_color()),
+                    ("flasher-tap", f.tap_color()),
+                ];
+                for (id, color) in &mut colors {
+                    ui.color_edit_button_srgba(color);
+                    ui.label(i18n.tr(id));
+                    ui.add_space(6.0);
+                }
+                f.downbeat = color_hex(colors[0].1);
+                f.beat = color_hex(colors[1].1);
+                f.tap = color_hex(colors[2].1);
+            });
+            ui.end_row();
+
+            ui.label("");
+            ui.checkbox(&mut f.number, i18n.tr("flasher-number"));
+            ui.end_row();
+
+            ui.label(i18n.tr("flasher-offset"));
+            let max = FlasherSettings::MAX_OFFSET_MS;
+            ui.add(
+                Slider::new(&mut f.offset_ms, -max..=max)
+                    .step_by(5.0)
+                    .suffix(" ms"),
+            )
+            .on_hover_text(i18n.tr("flasher-offset-hint"));
+            ui.end_row();
+        });
 }

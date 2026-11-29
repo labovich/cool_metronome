@@ -40,6 +40,10 @@ pub struct Player {
     volume: f32,
     tap: TapTempo,
     tap_epoch: Instant,
+    last_tap: Option<Instant>,
+    /// Visual offset in ms: beat indicators show the beat this much later
+    /// (negative: earlier), e.g. for Bluetooth output delay.
+    visual_offset_ms: i32,
     /// Sound slot levels in dB: accent, normal, subdivision, bell.
     slots_db: [f32; 4],
     /// Stereo position, −1 … 1.
@@ -98,6 +102,8 @@ impl Player {
             volume: volume.clamp(0.0, 1.0),
             tap: TapTempo::new(false),
             tap_epoch: Instant::now(),
+            last_tap: None,
+            visual_offset_ms: 0,
             slots_db: [0.0, -5.0, -15.0, -9.0],
             pan: 0.0,
             boost: false,
@@ -445,6 +451,7 @@ impl Player {
 
     /// Registers a tap; sets the tempo once two or more taps are in.
     pub fn tap(&mut self, now: Instant) {
+        self.last_tap = Some(now);
         let at = now.duration_since(self.tap_epoch).as_secs_f64();
         if let Some(tempo) = self.tap.tap(at) {
             self.set_tempo(tempo);
@@ -464,19 +471,48 @@ impl Player {
         status.is_playing().then_some(&**status)
     }
 
+    /// When the last tap was.
+    pub fn last_tap(&self) -> Option<Instant> {
+        self.last_tap
+    }
+
+    /// Visual offset of the beat indicators in ms (positive: later).
+    pub fn set_visual_offset(&mut self, ms: i32) {
+        self.visual_offset_ms = ms;
+    }
+
+    /// The clock the indicators run on: `now` moved back by the visual offset.
+    fn visual_now(&self, now: Instant) -> Instant {
+        let offset = Duration::from_millis(u64::from(self.visual_offset_ms.unsigned_abs()));
+        if self.visual_offset_ms >= 0 {
+            now.checked_sub(offset).unwrap_or(now)
+        } else {
+            now + offset
+        }
+    }
+
     /// The meter cell being heard now (not merely rendered), while playing.
     pub fn audible_cell(&self, now: Instant) -> Option<usize> {
+        self.audible_beat(now).map(|(cell, _)| cell)
+    }
+
+    /// The cell being heard and since when, on the real clock (the visual
+    /// offset applied), while playing.
+    pub fn audible_beat(&self, now: Instant) -> Option<(usize, Instant)> {
         let status = self.running_status()?;
+        let view = self.visual_now(now);
         let started = status.started_at();
-        let heard = |sample| status.heard_at(sample).unwrap_or(now);
+        let heard = |sample| status.heard_at(sample).unwrap_or(view);
+        // Back on the real clock: the moment the indicator changed.
+        let shown = |t: Instant| now - view.saturating_duration_since(t);
         let last = status.last_beat().filter(|b| b.sample >= started)?;
-        if heard(last.sample) <= now {
-            return Some(usize::from(last.cell));
+        let t = heard(last.sample);
+        if t <= view {
+            return Some((usize::from(last.cell), shown(t)));
         }
-        status
-            .previous_beat()
-            .filter(|b| b.sample >= started && heard(b.sample) <= now)
-            .map(|b| usize::from(b.cell))
+        let prev = status.previous_beat().filter(|b| b.sample >= started)?;
+        let t = heard(prev.sample);
+        (t <= view).then(|| (usize::from(prev.cell), shown(t)))
     }
 
     /// How long until the display changes by itself (next beat heard, next
@@ -487,6 +523,7 @@ impl Player {
         let mut wake = Duration::from_secs(1) - into_second;
 
         let started = status.started_at();
+        let now = self.visual_now(now);
         match status.last_beat().filter(|b| b.sample >= started) {
             None => wake = wake.min(POLL),
             Some(beat) => {

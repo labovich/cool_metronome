@@ -54,6 +54,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Tray icon with Show/Hide, Play/Stop, Options and Quit; a left click shows or
   hides the window; the title bar button hides to the tray. The app has its
   own icon (drawn in code from the logo).
+- Beat flasher (key F, or right-click → Beat flasher): borderless always-on-top
+  window that flashes on every beat in downbeat / beat / tap colors and shows the
+  beat number; drag to move, edges to resize, right-click to reset or close;
+  remembers position, size and whether it is open; shortcuts work in it too.
+- Visual offset (−500…+500 ms) for all beat indicators, e.g. for Bluetooth.
 - Compact mode (440×96): double-click the title bar; expand button or a
   double-click on the strip returns to the full window.
 - Keyboard: Space play/stop, ←/→ ±1 BPM (Shift ±0.1), PgUp/PgDn and Ctrl+←/→ ±6,

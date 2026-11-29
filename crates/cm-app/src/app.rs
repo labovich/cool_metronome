@@ -1,6 +1,7 @@
 //! The eframe application: state, window chrome, keyboard and wheel,
 //! settings, housekeeping, repaint scheduling, zoom.
 
+use crate::flasher::Flasher;
 use crate::i18n::I18n;
 use crate::keymap::{self, Action, Wheel};
 use crate::meter_window::MeterWindow;
@@ -8,8 +9,8 @@ use crate::options::{Editable, OptionsWindow};
 use crate::player::Player;
 use crate::presets::{Presets, PresetsWindow};
 use crate::settings::{
-    AudioSettings, InterfaceSettings, MetronomeState, Settings, SoundSettings, Store, ThemeChoice,
-    VolumeSettings, WindowState,
+    AudioSettings, FlasherSettings, InterfaceSettings, MetronomeState, Settings, SoundSettings,
+    Store, ThemeChoice, VolumeSettings, WindowState,
 };
 use crate::theme::{self, Palette};
 use crate::tray::{Tray, TrayCommand};
@@ -59,6 +60,10 @@ pub struct MetronomeApp {
     presets: Presets,
     presets_window: PresetsWindow,
     tray: Option<Tray>,
+    flasher: Flasher,
+    flasher_settings: FlasherSettings,
+    /// When the flasher must be redrawn to end its flash.
+    flasher_wake: Option<std::time::Duration>,
     /// The window is hidden to the tray.
     hidden: bool,
     /// The theme last handed to egui.
@@ -83,6 +88,9 @@ impl MetronomeApp {
             player: Player::new(waker, m.tempo(), m.meter(), m.subdivision(), m.volume()),
             i18n,
             tray,
+            flasher: Flasher::default(),
+            flasher_settings: settings.flasher.clone(),
+            flasher_wake: None,
             hidden: false,
             rhythms: Rhythm::builtin(),
             tempo_edit: None,
@@ -149,6 +157,7 @@ impl MetronomeApp {
         p.set_fade_in(self.volume.fade_in());
         p.set_accent_mix(self.volume.accent_mix);
         p.set_tap_fractional(self.interface.tap_fractional);
+        p.set_visual_offset(self.flasher_settings.offset_ms());
         p.set_device(self.audio.device.clone());
         p.set_buffer(self.audio.buffer());
         for slot in 0..4 {
@@ -194,6 +203,7 @@ impl MetronomeApp {
             audio: self.audio.clone(),
             volume: self.volume.clone(),
             sounds: self.sounds.clone(),
+            flasher: self.flasher_settings.clone(),
             ..Settings::default()
         }
     }
@@ -205,6 +215,7 @@ impl MetronomeApp {
             self.player.next_tick(),
             self.player.next_visual_change(now),
             self.store.next_due(now),
+            self.flasher_wake,
         ]
         .into_iter()
         .flatten()
@@ -262,6 +273,7 @@ impl MetronomeApp {
             Action::OpenOptions => self.options.open = true,
             Action::OpenMeter => self.meter_window.open = true,
             Action::OpenPresets => self.presets_window.open = true,
+            Action::ToggleFlasher => self.flasher_settings.open ^= true,
         }
     }
 
@@ -274,6 +286,7 @@ impl MetronomeApp {
             WindowAction::OpenMeter => self.meter_window.open = true,
             WindowAction::OpenPresets => self.presets_window.open = true,
             WindowAction::HideToTray => self.set_hidden(ctx, true),
+            WindowAction::ToggleFlasher => self.flasher_settings.open ^= true,
             WindowAction::TogglePin => {
                 self.pinned = !self.pinned;
                 let level = if self.pinned {
@@ -342,8 +355,8 @@ impl eframe::App for MetronomeApp {
                 );
                 // Empty areas of the window: right-click menu.
                 let bg = ui.interact(rect, Id::unique("window-bg"), Sense::click());
-                if window_menu(&bg, &self.i18n) {
-                    action = Some(WindowAction::OpenOptions);
+                if let Some(pick) = window_menu(&bg, &self.i18n) {
+                    action = Some(pick);
                 }
                 let mut view = View {
                     player: &mut self.player,
@@ -374,6 +387,7 @@ impl eframe::App for MetronomeApp {
                 audio: &mut self.audio,
                 volume: &mut self.volume,
                 sounds: &mut self.sounds,
+                flasher: &mut self.flasher_settings,
             },
             &mut self.player,
             &self.i18n,
@@ -389,6 +403,24 @@ impl eframe::App for MetronomeApp {
             &self.i18n,
             self.pinned,
         );
+        // The flasher opens next to the main window.
+        let anchor = ctx
+            .input(|i| i.viewport().outer_rect)
+            .map_or(egui::pos2(100.0, 100.0), |r| {
+                r.right_top() + vec2(12.0, 0.0)
+            });
+        let (wake, actions) = self.flasher.show(
+            &ctx,
+            &mut self.flasher_settings,
+            &self.player,
+            &self.i18n,
+            anchor,
+        );
+        self.flasher_wake = wake;
+        let now = Instant::now();
+        for action in actions {
+            self.apply(action, now);
+        }
         self.apply_options(&ctx);
         // Commands sent above may need a follow-up tick.
         self.schedule_repaint(&ctx);
@@ -406,7 +438,7 @@ fn meter_for_key(n: u8) -> Meter {
 
 /// Invisible grips along the window edges that start a native resize.
 /// Added last, so they win over the widgets near the edges.
-fn resize_grips(ui: &egui::Ui, rect: Rect) {
+pub fn resize_grips(ui: &egui::Ui, rect: Rect) {
     use ResizeDirection as D;
     let (l, r, t, b) = (rect.left(), rect.right(), rect.top(), rect.bottom());
     let c = RADIUS;

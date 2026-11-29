@@ -68,17 +68,23 @@ pub enum WindowAction {
     OpenMeter,
     OpenPresets,
     HideToTray,
+    ToggleFlasher,
 }
 
 /// The right-click menu of the window (empty areas, the title bar, the
-/// compact strip). Returns true when "Options…" was chosen.
-pub fn window_menu(resp: &Response, i18n: &I18n) -> bool {
-    let mut open = false;
+/// compact strip).
+pub fn window_menu(resp: &Response, i18n: &I18n) -> Option<WindowAction> {
+    let mut pick = None;
     Popup::context_menu(resp).show(|ui| {
-        ui.set_min_width(140.0);
-        open = ui.button(i18n.tr("options-open")).clicked();
+        ui.set_min_width(150.0);
+        if ui.button(i18n.tr("options-open")).clicked() {
+            pick = Some(WindowAction::OpenOptions);
+        }
+        if ui.button(i18n.tr("flasher-toggle")).clicked() {
+            pick = Some(WindowAction::ToggleFlasher);
+        }
     });
-    open
+    pick
 }
 
 /// Title bar height (mockup).
@@ -593,8 +599,8 @@ impl View<'_> {
         } else if bar.drag_started() {
             action = Some(WindowAction::Drag);
         }
-        if window_menu(&bar, self.i18n) {
-            action = Some(WindowAction::OpenOptions);
+        if let Some(pick) = window_menu(&bar, self.i18n) {
+            action = Some(pick);
         }
         // The hint is for the empty part of the bar, not for its buttons.
         let buttons_left = rect.right() - 4.0 - 4.0 * (32.0 + 2.0);
@@ -675,8 +681,8 @@ impl View<'_> {
         } else if bg.drag_started() {
             action = Some(WindowAction::Drag);
         }
-        if window_menu(&bg, self.i18n) {
-            action = Some(WindowAction::OpenOptions);
+        if let Some(pick) = window_menu(&bg, self.i18n) {
+            action = Some(pick);
         }
         let cy = rect.center().y;
 
