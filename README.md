@@ -2,8 +2,9 @@
 
 A precise, lightweight, open-source metronome for Windows and macOS, written in Rust.
 
-> **Status:** early development (stage 4 of 8 done: the main window, compact mode and
-> keyboard control; settings, presets and own sounds are next).
+> **Status:** early development (stage 5 of 8 done: main window, compact mode, keyboard,
+> options, own sounds, meter constructor, presets; tray, beat flasher and global hotkeys
+> are next).
 
 ## Goals
 

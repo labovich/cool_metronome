@@ -258,9 +258,14 @@ impl Player {
 
     /// Switches to a library rhythm (its meter and subdivision) in one step.
     pub fn set_rhythm(&mut self, rhythm: &Rhythm) {
-        if rhythm.meter != self.meter || rhythm.subdivision != self.subdivision {
-            self.meter = rhythm.meter.clone();
-            self.subdivision = rhythm.subdivision;
+        self.set_bar(rhythm.meter.clone(), rhythm.subdivision);
+    }
+
+    /// Meter and subdivision together, as one pattern change.
+    pub fn set_bar(&mut self, meter: Meter, subdivision: Subdivision) {
+        if meter != self.meter || subdivision != self.subdivision {
+            self.meter = meter;
+            self.subdivision = subdivision;
             self.push_pattern();
         }
     }

@@ -173,7 +173,11 @@ the period in f32 makes them fail.
      Sound tab: WAV / FLAC / OGG / MP3 via hound / claxon / lewton / nanomp3, mixed to
      mono, cut to 4 s, resampled by an own windowed-sinc resampler (no FFT dependency);
      file dialog via `rfd`. Release binary 5.64 MB.
-   - 5d: meter constructor and presets.
+   - **5d, done:** meter constructor window (key M or meter menu → Constructor…): formula
+     of cell groups (`2+2+3` with 2 cells per beat = 7/8 at the quarter tempo), cells per
+     beat, length by beat or cell, clickable grid; presets window (key P or the bookmark
+     button): save current, apply, update, rename, delete (two clicks), search; stored in
+     `presets.toml` next to `settings.toml`.
 
    Original scope: options window (Sound, Volume, Interface, Hotkeys, Audio), own
    samples, per-slot volume, pan, fade-in, boost, device choice, profile storage,

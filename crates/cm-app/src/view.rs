@@ -66,6 +66,7 @@ pub enum WindowAction {
     OpenOptions,
     /// The meter constructor window.
     OpenMeter,
+    OpenPresets,
 }
 
 /// The right-click menu of the window (empty areas, the title bar, the
@@ -427,20 +428,13 @@ impl View<'_> {
         let sub_resp = self.chip(ui, sub_rect, sub_text, "subdivision", &sub_label);
         self.subdivision_menu(&sub_resp);
 
-        // Presets arrive in stage 5: shown, but inactive.
-        let presets = ui.interact(presets_rect, Id::unique("presets"), Sense::hover());
-        painter.rect_filled(presets_rect, 8.0, self.p.surface);
-        icons::paint(
-            &painter,
-            icons::crisp_center(&painter, presets_rect),
-            16.0,
-            Icon::Presets,
-            self.p.text2.gamma_multiply(0.6),
-            2.0,
-        );
         let label = self.i18n.tr("presets");
-        presets.widget_info(|| WidgetInfo::labeled(Role::Button, false, &label));
-        presets.on_hover_text(self.i18n.tr("presets-later"));
+        if self
+            .square_icon(ui, presets_rect, Icon::Presets, &label)
+            .clicked()
+        {
+            action = Some(WindowAction::OpenPresets);
+        }
 
         let muted = self.player.volume() <= 0.0;
         let icon = if muted {
@@ -1104,7 +1098,7 @@ fn meter_presets() -> Vec<(&'static str, Meter)> {
 
 /// Chip text for a meter (short, full): the rhythm name, the grouping, or
 /// "N/denominator".
-fn meter_label(meter: &Meter, rhythms: &[Rhythm], i18n: &I18n) -> (String, String) {
+pub fn meter_label(meter: &Meter, rhythms: &[Rhythm], i18n: &I18n) -> (String, String) {
     if let Some(r) = rhythms.iter().find(|r| r.meter == *meter) {
         let id = format!("rhythm-{}", r.id);
         let full = i18n.tr_or(&id, &r.name);

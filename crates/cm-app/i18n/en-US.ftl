@@ -32,6 +32,20 @@ meter-info = { $cells } { $cells ->
 meter-grid-hint = Click a cell: normal → accent → mute.
 meter-reset = Reset to 4/4
 
+## Presets window
+
+presets-title = Presets
+presets-new-name = Name for the current settings
+presets-save = Save current
+presets-search = Search
+presets-empty = No presets yet. Set the tempo, meter and subdivision, type a name and click Save current.
+presets-update = Update
+presets-update-hint = Replace with the current tempo, meter and subdivision
+presets-rename = Rename
+presets-delete = Delete
+presets-delete-confirm = Delete?
+presets-save-error = Cannot save the presets: { $detail }
+
 ## Options window
 
 options-open = Options…
@@ -124,7 +138,6 @@ meter = Meter
 meter-section-meters = Meters
 subdivision = Subdivision
 presets = Presets
-presets-later = Presets arrive in a later version.
 volume = Volume
 volume-muted = Muted
 tap = TAP

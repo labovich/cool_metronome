@@ -11,6 +11,7 @@
 //! half-written file.
 
 use cm_core::{Meter, Subdivision, Tempo};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -405,7 +406,8 @@ impl Store {
 
     /// Opens a settings file at `path` (`None`: nothing is read or written).
     pub fn open_at(path: Option<PathBuf>) -> (Self, Settings) {
-        let settings = path.as_deref().map(load).unwrap_or_default();
+        let mut settings: Settings = path.as_deref().map(load_file).unwrap_or_default();
+        settings.version = SCHEMA_VERSION;
         let store = Self {
             path,
             saved: settings.clone(),
@@ -449,7 +451,7 @@ impl Store {
             return;
         };
         if let Some(path) = &self.path {
-            match save(path, &settings) {
+            match save_file(path, &settings) {
                 Ok(()) => self.error = None,
                 Err(e) => self.error = Some(e.to_string()),
             }
@@ -464,38 +466,36 @@ impl Store {
     }
 }
 
-/// Reads the file; defaults if it is missing, defaults and a `.bak` copy
-/// if it is unreadable.
-fn load(path: &Path) -> Settings {
+/// Reads a TOML file; defaults if it is missing, defaults and a `.bak`
+/// copy if it is unreadable.
+pub fn load_file<T: DeserializeOwned + Default>(path: &Path) -> T {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Settings::default(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return T::default(),
         Err(_) => {
             backup(path);
-            return Settings::default();
+            return T::default();
         }
     };
-    match toml::from_str::<Settings>(&text) {
-        Ok(mut s) => {
-            s.version = SCHEMA_VERSION;
-            s
-        }
-        Err(_) => {
-            backup(path);
-            Settings::default()
-        }
-    }
+    toml::from_str(&text).unwrap_or_else(|_| {
+        backup(path);
+        T::default()
+    })
 }
 
 fn backup(path: &Path) {
     let _ = std::fs::rename(path, path.with_extension("toml.bak"));
 }
 
-fn save(path: &Path, settings: &Settings) -> std::io::Result<()> {
+/// Writes a TOML file atomically (temporary file, then rename).
+///
+/// # Errors
+/// If the folder or file cannot be written.
+pub fn save_file<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let text = toml::to_string(settings).map_err(std::io::Error::other)?;
+    let text = toml::to_string(value).map_err(std::io::Error::other)?;
     let tmp = path.with_extension("toml.tmp");
     std::fs::write(&tmp, text)?;
     // Replaces the old file in one step (also on Windows).

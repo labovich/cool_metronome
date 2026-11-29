@@ -6,6 +6,7 @@ use crate::keymap::{self, Action, Wheel};
 use crate::meter_window::MeterWindow;
 use crate::options::{Editable, OptionsWindow};
 use crate::player::Player;
+use crate::presets::{Presets, PresetsWindow};
 use crate::settings::{
     AudioSettings, InterfaceSettings, MetronomeState, Settings, SoundSettings, Store, ThemeChoice,
     VolumeSettings, WindowState,
@@ -54,6 +55,8 @@ pub struct MetronomeApp {
     sounds: SoundSettings,
     options: OptionsWindow,
     meter_window: MeterWindow,
+    presets: Presets,
+    presets_window: PresetsWindow,
     /// The theme last handed to egui.
     applied_theme: Option<ThemeChoice>,
 }
@@ -87,6 +90,8 @@ impl MetronomeApp {
             sounds: settings.sounds.clone(),
             options: OptionsWindow::default(),
             meter_window: MeterWindow::default(),
+            presets: Presets::open(),
+            presets_window: PresetsWindow::default(),
             applied_theme: None,
         }
     }
@@ -216,6 +221,7 @@ impl MetronomeApp {
             Action::Subdivision(s) => p.set_subdivision(s),
             Action::OpenOptions => self.options.open = true,
             Action::OpenMeter => self.meter_window.open = true,
+            Action::OpenPresets => self.presets_window.open = true,
         }
     }
 
@@ -226,6 +232,7 @@ impl MetronomeApp {
             WindowAction::Close => ctx.send_viewport_cmd(ViewportCommand::Close),
             WindowAction::OpenOptions => self.options.open = true,
             WindowAction::OpenMeter => self.meter_window.open = true,
+            WindowAction::OpenPresets => self.presets_window.open = true,
             WindowAction::TogglePin => {
                 self.pinned = !self.pinned;
                 let level = if self.pinned {
@@ -331,6 +338,14 @@ impl eframe::App for MetronomeApp {
         );
         self.meter_window
             .show(&ctx, &mut self.player, &self.i18n, self.pinned);
+        self.presets_window.show(
+            &ctx,
+            &mut self.presets,
+            &mut self.player,
+            &self.rhythms,
+            &self.i18n,
+            self.pinned,
+        );
         self.apply_options(&ctx);
         // Commands sent above may need a follow-up tick.
         self.schedule_repaint(&ctx);

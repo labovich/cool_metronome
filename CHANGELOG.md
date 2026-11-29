@@ -47,6 +47,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Try button; a file that cannot be used keeps the built-in sound and says why.
 - Options → Volume: fade-in after start, +6 dB boost, accent also plays the
   normal sound. Options → Audio: buffer size.
+- Meter constructor (key M, or the meter menu): grouping formula of cells,
+  cells per beat, length by beat or cell (cut last beat), clickable grid.
+- Presets (key P, or the bookmark button): save the current tempo, meter and
+  subdivision under a name; apply, update, rename, delete, search.
 - Compact mode (440×96): double-click the title bar; expand button or a
   double-click on the strip returns to the full window.
 - Keyboard: Space play/stop, ←/→ ±1 BPM (Shift ±0.1), PgUp/PgDn and Ctrl+←/→ ±6,

@@ -10,6 +10,7 @@ mod keymap;
 mod meter_window;
 mod options;
 mod player;
+mod presets;
 mod settings;
 mod theme;
 mod view;

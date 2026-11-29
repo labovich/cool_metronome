@@ -39,5 +39,6 @@ Run fmt, clippy and tests before handing work back.
 ## Current state
 
 Stages 1–4 done (see `docs/PLAN.md` → Stages): `cm-app` shows the UI per the mockup with
-its own title bar, compact mode and keyboard control. Stages 5a–5c done (settings file, options window, engine options and own sounds).
-Next: 5d (meter constructor and presets).
+its own title bar, compact mode and keyboard control. Stage 5 done (settings file, options window, engine options, own sounds, meter
+constructor, presets). Next: stage 6 (tray, beat flasher, global hotkeys + editor,
+update check).
