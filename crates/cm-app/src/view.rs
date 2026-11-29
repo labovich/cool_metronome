@@ -64,6 +64,8 @@ pub enum WindowAction {
     Minimize,
     Close,
     OpenOptions,
+    /// The meter constructor window.
+    OpenMeter,
 }
 
 /// The right-click menu of the window (empty areas, the title bar, the
@@ -93,7 +95,8 @@ pub struct View<'a> {
 }
 
 impl View<'_> {
-    pub fn show(&mut self, ui: &mut Ui, rect: Rect) {
+    /// The main content; returns a window request from its menus.
+    pub fn show(&mut self, ui: &mut Ui, rect: Rect) -> Option<WindowAction> {
         let inner = Rect::from_min_max(
             rect.min + vec2(PAD_X, PAD_TOP),
             rect.max - vec2(PAD_X, PAD_BOTTOM),
@@ -110,7 +113,7 @@ impl View<'_> {
         y += TEMPO_H + gap;
         self.tempo_slider(ui, row(y, SLIDER_H));
         y += SLIDER_H + gap;
-        self.bottom_row(ui, row(y, BOTTOM_H));
+        self.bottom_row(ui, row(y, BOTTOM_H))
     }
 
     // ------------------------------------------------------------ beats
@@ -365,7 +368,7 @@ impl View<'_> {
 
     // ------------------------------------------------------------ bottom row
 
-    fn bottom_row(&mut self, ui: &mut Ui, rect: Rect) {
+    fn bottom_row(&mut self, ui: &mut Ui, rect: Rect) -> Option<WindowAction> {
         let cy = rect.center().y;
         let painter = ui.painter().clone();
 
@@ -418,7 +421,9 @@ impl View<'_> {
         } else {
             meter_resp.on_hover_text(&meter_full)
         };
-        self.meter_menu(&meter_resp);
+        let mut action = self
+            .meter_menu(&meter_resp)
+            .then_some(WindowAction::OpenMeter);
         let sub_resp = self.chip(ui, sub_rect, sub_text, "subdivision", &sub_label);
         self.subdivision_menu(&sub_resp);
 
@@ -468,15 +473,18 @@ impl View<'_> {
         tap_resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
 
         self.play_button(ui, play, 18.0, 20.0);
+        action.take()
     }
 
-    fn meter_menu(&mut self, resp: &Response) {
+    /// The meter chip menu; returns true when "Constructor…" was chosen.
+    fn meter_menu(&mut self, resp: &Response) -> bool {
         enum Pick {
             Meter(Meter),
             Rhythm(usize),
         }
         let current = self.player.meter().clone();
         let mut pick = None;
+        let mut constructor = false;
         let (i18n, rhythms, p) = (self.i18n, self.rhythms, self.p);
         Popup::menu(resp).show(|ui| {
             ui.set_min_width(150.0);
@@ -502,12 +510,15 @@ impl View<'_> {
                     }
                 });
             }
+            ui.separator();
+            constructor = ui.button(i18n.tr("meter-constructor")).clicked();
         });
         match pick {
             Some(Pick::Meter(m)) => self.player.set_meter(m),
             Some(Pick::Rhythm(i)) => self.player.set_rhythm(&self.rhythms[i]),
             None => {}
         }
+        constructor
     }
 
     fn subdivision_menu(&mut self, resp: &Response) {

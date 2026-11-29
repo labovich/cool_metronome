@@ -25,6 +25,7 @@ pub enum Action {
     Meter(u8),
     Subdivision(Subdivision),
     OpenOptions,
+    OpenMeter,
 }
 
 /// A key with exact modifiers (`ctrl` is Cmd on macOS).
@@ -85,6 +86,7 @@ const VOLUME_COARSE: f32 = 0.2;
 pub const DEFAULT_KEYMAP: &[Binding] = &[
     bind(Key::Space, false, false, false, Action::TogglePlay, false),
     bind(Key::O, false, false, false, Action::OpenOptions, false),
+    bind(Key::M, false, false, false, Action::OpenMeter, false),
     bind(
         Key::ArrowRight,
         false,

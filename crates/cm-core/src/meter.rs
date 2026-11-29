@@ -113,6 +113,17 @@ impl Meter {
     /// # Errors
     /// If the formula is empty, has a zero or non-numeric group, or is too long.
     pub fn from_formula(formula: &str) -> Result<Self, MeterError> {
+        Self::from_groups(1, formula)
+    }
+
+    /// Parses a grouping formula of **cells** (`"2+2+3"`) with `subunits`
+    /// cells per beat: each group starts with an accent. With 2 subunits,
+    /// `"2+2+3"` is 7/8 at the quarter-note tempo (the last beat is cut).
+    ///
+    /// # Errors
+    /// If the formula is empty, has a zero or non-numeric group, is too
+    /// long, or `subunits` is out of range.
+    pub fn from_groups(subunits: u8, formula: &str) -> Result<Self, MeterError> {
         let bad = || MeterError::BadFormula(formula.to_owned());
         let mut cells = Vec::new();
         for group in formula.split('+') {
@@ -126,7 +137,45 @@ impl Meter {
             cells.push(BeatLevel::Accent);
             cells.extend(std::iter::repeat_n(BeatLevel::Normal, n - 1));
         }
-        Self::new(1, cells)
+        Self::new(subunits, cells)
+    }
+
+    /// The grouping formula of the cells (`"2+2+3"`): a group starts at each
+    /// accent. `None` when the first cell is not accented.
+    #[must_use]
+    pub fn groups(&self) -> Option<String> {
+        if self.cells.first() != Some(&BeatLevel::Accent) {
+            return None;
+        }
+        let mut groups = Vec::new();
+        let mut run = 0usize;
+        for cell in &self.cells {
+            if *cell == BeatLevel::Accent && run > 0 {
+                groups.push(run.to_string());
+                run = 0;
+            }
+            run += 1;
+        }
+        groups.push(run.to_string());
+        Some(groups.join("+"))
+    }
+
+    /// This meter with `len` cells: cells are kept, new ones are normal.
+    ///
+    /// # Errors
+    /// If `len` is 0 or above [`Meter::MAX_CELLS`].
+    pub fn with_len(&self, len: usize) -> Result<Self, MeterError> {
+        let mut cells = self.cells.clone();
+        cells.resize(len, BeatLevel::Normal);
+        Self::new(self.subunits, cells)
+    }
+
+    /// This meter with `subunits` cells per beat (the cells stay as they are).
+    ///
+    /// # Errors
+    /// If `subunits` is out of range.
+    pub fn with_subunits(&self, subunits: u8) -> Result<Self, MeterError> {
+        Self::new(subunits, self.cells.clone())
     }
 
     /// Parses a cell grid: `X` accent, `x` normal, `.` mute, one character
@@ -231,20 +280,9 @@ impl Meter {
     /// Short label: the grouping formula when the meter is one, else `"N/M"`-like cell count.
     #[must_use]
     pub fn label(&self) -> String {
-        if self.subunits == 1 && self.cells.first() == Some(&BeatLevel::Accent) {
-            let mut groups = Vec::new();
-            let mut run = 0usize;
-            for cell in &self.cells {
-                if *cell == BeatLevel::Accent && run > 0 {
-                    groups.push(run.to_string());
-                    run = 0;
-                }
-                run += 1;
-            }
-            groups.push(run.to_string());
-            groups.join("+")
-        } else {
-            format!("{} × 1/{}", self.cells.len(), self.subunits)
+        match self.groups() {
+            Some(groups) if self.subunits == 1 => groups,
+            _ => format!("{} × 1/{}", self.cells.len(), self.subunits),
         }
     }
 }
@@ -318,6 +356,29 @@ mod tests {
         ));
         assert!(Meter::from_grid(1, " | ").is_err());
         assert!(Meter::from_grid(1, &"x".repeat(Meter::MAX_CELLS + 1)).is_err());
+    }
+
+    #[test]
+    fn groups_of_cells() {
+        // 7/8 at the quarter-note tempo: 2 cells per beat, groups 2+2+3.
+        let m = Meter::from_groups(2, "2+2+3").unwrap();
+        assert_eq!(m.cells(), &[A, N, A, N, A, N, N]);
+        assert!((m.bar_beats() - 3.5).abs() < 1e-12);
+        assert_eq!(m.groups().as_deref(), Some("2+2+3"));
+        assert_eq!(Meter::from_grid(1, ".xX").unwrap().groups(), None);
+        assert!(Meter::from_groups(9, "4").is_err());
+    }
+
+    #[test]
+    fn resizing() {
+        let m = Meter::from_formula("3+2").unwrap();
+        assert_eq!(m.with_len(7).unwrap().cells(), &[A, N, N, A, N, N, N]);
+        assert_eq!(m.with_len(2).unwrap().cells(), &[A, N]);
+        assert!(m.with_len(0).is_err());
+        assert!(m.with_len(Meter::MAX_CELLS + 1).is_err());
+        let s = m.with_subunits(2).unwrap();
+        assert_eq!((s.subunits(), s.cells()), (2, m.cells()));
+        assert!((s.bar_beats() - 2.5).abs() < 1e-12);
     }
 
     #[test]

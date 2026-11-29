@@ -123,7 +123,8 @@ pub fn install_visuals(ctx: &egui::Context) {
         v.panel_fill = p.bg;
         v.window_fill = p.surface;
         v.window_stroke = egui::Stroke::new(1.0, p.border);
-        v.extreme_bg_color = p.bg;
+        // Text fields and scroll bars: visible against the background.
+        v.extreme_bg_color = p.surface;
         v.faint_bg_color = p.surface;
         v.selection.bg_fill = mix(p.surface, ACCENT, 0.35);
         v.selection.stroke = egui::Stroke::new(1.0, p.text);

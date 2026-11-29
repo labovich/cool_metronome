@@ -3,6 +3,7 @@
 
 use crate::i18n::I18n;
 use crate::keymap::{self, Action, Wheel};
+use crate::meter_window::MeterWindow;
 use crate::options::{Editable, OptionsWindow};
 use crate::player::Player;
 use crate::settings::{
@@ -52,6 +53,7 @@ pub struct MetronomeApp {
     volume: VolumeSettings,
     sounds: SoundSettings,
     options: OptionsWindow,
+    meter_window: MeterWindow,
     /// The theme last handed to egui.
     applied_theme: Option<ThemeChoice>,
 }
@@ -84,6 +86,7 @@ impl MetronomeApp {
             volume: settings.volume.clone(),
             sounds: settings.sounds.clone(),
             options: OptionsWindow::default(),
+            meter_window: MeterWindow::default(),
             applied_theme: None,
         }
     }
@@ -212,6 +215,7 @@ impl MetronomeApp {
             Action::Meter(n) => p.set_meter(meter_for_key(n)),
             Action::Subdivision(s) => p.set_subdivision(s),
             Action::OpenOptions => self.options.open = true,
+            Action::OpenMeter => self.meter_window.open = true,
         }
     }
 
@@ -221,6 +225,7 @@ impl MetronomeApp {
             WindowAction::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
             WindowAction::Close => ctx.send_viewport_cmd(ViewportCommand::Close),
             WindowAction::OpenOptions => self.options.open = true,
+            WindowAction::OpenMeter => self.meter_window.open = true,
             WindowAction::TogglePin => {
                 self.pinned = !self.pinned;
                 let level = if self.pinned {
@@ -305,7 +310,7 @@ impl eframe::App for MetronomeApp {
                 } else {
                     let (title, content) = rect.split_top_bottom_at_y(rect.top() + TITLE_H);
                     action = view.title_bar(ui, title, self.pinned).or(action);
-                    view.show(ui, content);
+                    action = view.show(ui, content).or(action);
                     resize_grips(ui, rect);
                 }
             });
@@ -324,6 +329,8 @@ impl eframe::App for MetronomeApp {
             &self.i18n,
             self.pinned,
         );
+        self.meter_window
+            .show(&ctx, &mut self.player, &self.i18n, self.pinned);
         self.apply_options(&ctx);
         // Commands sent above may need a follow-up tick.
         self.schedule_repaint(&ctx);

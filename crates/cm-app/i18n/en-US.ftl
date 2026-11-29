@@ -13,6 +13,25 @@ window-close = Close
 window-expand = Expand to full window
 window-compact-hint = Double-click for compact mode
 
+## Meter constructor
+
+meter-constructor = Constructor…
+meter-title = Meter
+meter-formula = Formula
+meter-formula-hint = groups of cells, e.g. 3+2+2
+meter-formula-bad = use numbers joined by +
+meter-subunits = Cells per beat
+meter-length = Length
+meter-beat = Beat
+meter-cell = Cell
+# "7 cells = 3.5 beats"
+meter-info = { $cells } { $cells ->
+    [one] cell
+   *[other] cells
+} = { $beats } beats
+meter-grid-hint = Click a cell: normal → accent → mute.
+meter-reset = Reset to 4/4
+
 ## Options window
 
 options-open = Options…

@@ -3,8 +3,8 @@
 Usage (needs `pip install fonttools`):
     python subset.py <Inter-4.1/extras/ttf> <output dir>
 
-- Keeps Basic Latin, Latin-1 and common punctuation (the English UI and the
-  rhythm names). Other scripts are added when translations arrive.
+- Keeps Basic Latin, Latin-1, common punctuation, arrows and key symbols
+  (the English UI, the rhythm names, shortcut hints). Other scripts are added when translations arrive.
 - Maps the digits to their tabular (fixed-width) forms, because egui does not
   apply OpenType features: the BPM number must not change width as it changes.
 - Drops hinting and layout tables egui does not use.
@@ -21,6 +21,9 @@ UNICODES = (
     list(range(0x20, 0x7F))  # Basic Latin
     + list(range(0xA0, 0x100))  # Latin-1 Supplement
     + [0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2212]
+    # Arrows and key symbols for hints and shortcuts: ← ↑ → ↓ ↔ ↕ ↵ ⇧ ⌃ ⌘ ⌥ ⌫ ✓
+    + list(range(0x2190, 0x2196))
+    + [0x21B5, 0x21E7, 0x2303, 0x2318, 0x2325, 0x232B, 0x2713]
 )
 
 
