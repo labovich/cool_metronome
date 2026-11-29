@@ -3,6 +3,7 @@
 //! - Windows: `%APPDATA%\CoolMetronome\settings.toml`
 //! - macOS: `~/Library/Application Support/CoolMetronome/settings.toml`
 //! - elsewhere: `$XDG_CONFIG_HOME/CoolMetronome` (or `~/.config/CoolMetronome`)
+//! - any folder: set `COOL_METRONOME_CONFIG_DIR`
 //!
 //! Missing fields take their defaults and unknown ones are ignored, so files
 //! from older and newer versions both load. A file that cannot be read is
@@ -458,8 +459,15 @@ impl WindowState {
     }
 }
 
-/// Folder of the settings file in the user profile.
+/// Environment variable that points the settings and presets to another
+/// folder (portable use, screenshots, testing).
+pub const CONFIG_DIR_VAR: &str = "COOL_METRONOME_CONFIG_DIR";
+
+/// Folder of the settings file: [`CONFIG_DIR_VAR`] if set, else the user profile.
 pub fn settings_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(CONFIG_DIR_VAR).filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
     let base = if cfg!(windows) {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else if cfg!(target_os = "macos") {
