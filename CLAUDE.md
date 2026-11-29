@@ -36,9 +36,15 @@ Run fmt, clippy and tests before handing work back.
 - In `.github/workflows`, never pin `dtolnay/rust-toolchain@<version>`
   (use `@stable` or `@master` + `toolchain:`).
 
+## Releases
+
+Every push to `master` publishes a GitHub release (version from `[workspace.package]
+version` in Cargo.toml, then patch +1 per push). Bump the version in Cargo.toml for a
+minor/major release. Keep `CHANGELOG.md` → `[Unreleased]` up to date.
+
 ## Current state
 
-Stages 1–4 done (see `docs/PLAN.md` → Stages): `cm-app` shows the UI per the mockup with
-its own title bar, compact mode and keyboard control. Stage 5 done (settings file, options window, engine options, own sounds, meter
-constructor, presets). Next: stage 6 (tray, beat flasher, global hotkeys + editor,
-update check).
+Version 1.0.0. Stages 1–5 done, stage 6 partly: tray (6a) and beat flasher (6b) done;
+next 6c (hotkey editor + global hotkeys) and 6d (update check) — the owner paused them.
+Screenshots for the README: `docs/screenshots/` (taken with `COOL_METRONOME_CONFIG_DIR`
+pointing at prepared settings, so the owner's settings stay untouched).

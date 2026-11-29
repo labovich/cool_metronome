@@ -4,7 +4,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+Every push to `master` is published as a release (1.0.0, 1.0.1, …); each release
+on the [Releases](https://github.com/labovich/cool_metronome/releases) page lists
+its commits. This file summarizes the notable changes.
+
 ## [Unreleased]
+
+## [1.0.0] - 2026-11-29
+
+First public version: the main window, compact mode, keyboard control, options,
+own sounds, meter constructor, presets, tray and beat flasher. Tested on Windows 10
+and macOS 12.
 
 ### Added
 - Project skeleton: Cargo workspace with `cm-core`, `cm-engine`, `cm-audio`,
@@ -20,8 +30,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   recovery when the output device disappears.
 - Timing-accuracy tests: one hour at 48 kHz, 44.1–192 kHz at 1–999 BPM,
   block-size independence, random tempo changes during playback.
-- Temporary engine test screen: play/stop, tempo, meter, subdivision, bell,
-  clickable beat indicator.
 - Rhythm library as TOML data files embedded in the binary: son and rumba clave
   3-2/2-3, 6/8 Afro, bossa nova 3-2/2-3, samba, merengue, soleá, seguiriya,
   bulería. Meters can be written as cell grids (`X..x ..x.`).
@@ -59,6 +67,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   beat number; drag to move, edges to resize, right-click to reset or close;
   remembers position, size and whether it is open; shortcuts work in it too.
 - Visual offset (−500…+500 ms) for all beat indicators, e.g. for Bluetooth.
+- `COOL_METRONOME_CONFIG_DIR` keeps settings and presets in another folder.
+- Releases: every push to `master` publishes a new version (1.0.0, 1.0.1, …)
+  with its commits; download links to the latest version stay stable.
+- README with screenshots, features and keyboard shortcuts.
 - Compact mode (440×96): double-click the title bar; expand button or a
   double-click on the strip returns to the full window.
 - Keyboard: Space play/stop, ←/→ ±1 BPM (Shift ±0.1), PgUp/PgDn and Ctrl+←/→ ±6,
@@ -70,9 +82,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Audio housekeeping (freeing replaced objects, recovering a lost device) now
   also runs while the window is minimized or the metronome is idle.
 - CI runs on pushes to `master`.
-- Every push to `master` publishes a "Development build" pre-release (tag `dev`)
-  with the Windows zip and the macOS dmg; tagged versions still get regular
-  releases. Release archives now include the Inter font license.
+- Release archives include the Inter font license.
 - The title bar hint no longer shows over the title bar buttons.
 - The tempo and volume sliders no longer react to the right mouse button.
 - Playing used ~20 % of a CPU core for UI repaints; now ~2.5 %.

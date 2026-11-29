@@ -568,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "cm-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cm-audio",
  "cm-core",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "cm-audio"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "claxon",
  "cm-core",
@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "cm-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "toml",
@@ -607,18 +607,18 @@ dependencies = [
 
 [[package]]
 name = "cm-engine"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cm-core",
 ]
 
 [[package]]
 name = "cm-export"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "cm-probe"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "codespan-reporting"

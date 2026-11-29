@@ -130,10 +130,12 @@ the period in f32 makes them fail.
   — Dependabot "upgrades" it to non-existent Rust versions.
 - `.github/workflows/release.yml`: Windows zip (Inno Setup installer in stage 8), macOS
   universal `.app` (ad-hoc signed) in `.dmg`, SHA256SUMS; licenses (incl. Inter OFL) inside.
-  - Push to `master`: the rolling pre-release "Development build" (tag `dev`, moved to the
-    pushed commit; files replaced, links stable, never marked Latest). A newer push cancels
-    a running build.
-  - Tag `v*`: a regular GitHub Release (pre-release if the tag contains `-`).
+  Every push to `master` publishes a new release, so the history is kept: the version is
+  `[workspace.package] version` in Cargo.toml for its first release (1.0.0), then the next
+  patch per push (1.0.1, 1.0.2, …); bump Cargo.toml for minor/major. Notes list the commits
+  since the previous tag. Asset names carry no version, so `releases/latest/download/…`
+  links always work. A newer push cancels a running build. (The old rolling `dev` release
+  is deleted by the workflow.)
 
 ## Stages
 

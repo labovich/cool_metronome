@@ -1,39 +1,64 @@
 name: Release
 
-# Builds the app for Windows and macOS and publishes it on the Releases page.
+# Every push to master publishes a new version on the Releases page, so the
+# history of releases is kept:
 #
-# - Push to master: updates the rolling pre-release "Development build" (tag `dev`).
-#   The tag is moved to the pushed commit and the files are replaced, so the
-#   download links stay the same:
-#   https://github.com/<owner>/<repo>/releases/download/dev/CoolMetronome-dev-windows-x64.zip
-# - Version tag (v1.2.3): publishes a regular release (a pre-release if the tag has "-").
+# - The version comes from Cargo.toml (`[workspace.package] version`): the
+#   first push with a new version (e.g. 1.0.0, 1.1.0) releases it as is;
+#   later pushes release the next patch (1.0.1, 1.0.2, ...). Bump the version
+#   in Cargo.toml for a minor or major release.
+# - Each release lists the commits since the previous one.
+# - File names carry no version, so these links always give the latest:
+#   https://github.com/<owner>/<repo>/releases/latest/download/CoolMetronome-windows-x64.zip
+#   https://github.com/<owner>/<repo>/releases/latest/download/CoolMetronome-macos-universal.dmg
 #
-# Windows ships a zipped .exe for now; the Inno Setup per-user installer arrives in stage 8.
+# Windows ships a zipped .exe for now; the Inno Setup installer arrives in stage 8.
 
 on:
   push:
     branches: [master]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# A newer push to master supersedes a running development build; tag builds always finish.
+# A newer push supersedes a running build (nothing is tagged until the end).
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
   APP_NAME: Cool Metronome
   BIN_NAME: cool-metronome
-  # File name label: the version tag, or "dev" for master builds.
-  LABEL: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'dev' }}
 
 jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: |
+          set -euo pipefail
+          base="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          minor="${base%.*}"
+          if ! git rev-parse -q --verify "refs/tags/v${base}" > /dev/null; then
+            version="$base"
+          else
+            last="$(git tag -l "v${minor}.*" | sed 's/^v//' | sort -V | tail -n 1)"
+            version="${minor}.$(( ${last##*.} + 1 ))"
+          fi
+          echo "Next version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   windows:
     name: Windows x64
+    needs: version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,17 +72,19 @@ jobs:
           Copy-Item "target/x86_64-pc-windows-msvc/release/$env:BIN_NAME.exe" "dist/CoolMetronome.exe"
           Copy-Item LICENSE-MIT, LICENSE-APACHE, README.md dist/
           Copy-Item crates/cm-app/assets/fonts/LICENSE-Inter.txt dist/
-          Compress-Archive -Path dist/* -DestinationPath "CoolMetronome-$env:LABEL-windows-x64.zip"
+          Compress-Archive -Path dist/* -DestinationPath "CoolMetronome-windows-x64.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: CoolMetronome-*-windows-x64.zip
+          path: CoolMetronome-windows-x64.zip
 
   macos:
     name: macOS universal
+    needs: version
     runs-on: macos-latest
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.15"
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -69,12 +96,6 @@ jobs:
       - name: Bundle .app and .dmg (ad-hoc signed)
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VER="${GITHUB_REF_NAME#v}"
-          else
-            # Development build: the workspace version.
-            VER="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-          fi
           APP="dist/dmg/${APP_NAME}.app"
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
           lipo -create \
@@ -93,8 +114,8 @@ jobs:
             <key>CFBundleIdentifier</key><string>io.github.coolmetronome</string>
             <key>CFBundleExecutable</key><string>${BIN_NAME}</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>${VER}</string>
-            <key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
             <key>LSMinimumSystemVersion</key><string>10.15</string>
             <key>NSHighResolutionCapable</key><true/>
           </dict>
@@ -103,40 +124,23 @@ jobs:
           codesign --force --deep --sign - "$APP"
           ln -s /Applications dist/dmg/Applications
           hdiutil create -volname "${APP_NAME}" -srcfolder dist/dmg -ov -format UDZO \
-            "CoolMetronome-${LABEL}-macos-universal.dmg"
+            "CoolMetronome-macos-universal.dmg"
       - uses: actions/upload-artifact@v7
         with:
           name: macos
-          path: CoolMetronome-*-macos-universal.dmg
+          path: CoolMetronome-macos-universal.dmg
 
   publish:
-    name: Publish GitHub Release
-    needs: [windows, macos]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: artifacts
-          merge-multiple: true
-      - name: Checksums
-        run: cd artifacts && sha256sum * > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: artifacts/*
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-
-  publish-dev:
-    name: Publish development build
-    needs: [windows, macos]
-    if: github.ref == 'refs/heads/master'
+    name: Publish release
+    needs: [version, windows, macos]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: dev
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
@@ -145,30 +149,39 @@ jobs:
         run: cd artifacts && sha256sum * > SHA256SUMS.txt
       - name: Release notes
         run: |
+          set -euo pipefail
+          repo="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          prev="$(git tag -l 'v[0-9]*' | sort -V | tail -n 1)"
           {
-            echo "Automatic build of the latest commit on \`master\`, for testing."
-            echo "Not a stable release: it is replaced on every push."
+            echo "## Download"
             echo
-            echo "**Commit:** ${GITHUB_SHA::7} ($(git log -1 --format=%cs))"
+            echo "| System | File |"
+            echo "| --- | --- |"
+            echo "| Windows 10/11 (x64) | [CoolMetronome-windows-x64.zip](${repo}/releases/download/v${VERSION}/CoolMetronome-windows-x64.zip) — unzip and run \`CoolMetronome.exe\` |"
+            echo "| macOS 10.15+ (Intel and Apple Silicon) | [CoolMetronome-macos-universal.dmg](${repo}/releases/download/v${VERSION}/CoolMetronome-macos-universal.dmg) — open and drag to Applications |"
             echo
-            echo '```'
-            git log -1 --format=%B
-            echo '```'
+            echo "Tested on Windows 10 and macOS 12. The builds are not code-signed yet:"
+            echo "see [Installing unsigned builds](${repo}#installing-unsigned-builds)."
             echo
-            echo "Builds are not code-signed. See README → *Installing unsigned builds*."
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ]; then
+              git log "${prev}..HEAD" --no-merges --format='- %s'
+              echo
+              echo "Full diff: [${prev}...v${VERSION}](${repo}/compare/${prev}...v${VERSION})"
+            else
+              echo "First release. The full list of features is in [CHANGELOG.md](${repo}/blob/v${VERSION}/CHANGELOG.md)."
+            fi
           } > notes.md
-      - name: Move the dev tag to this commit
+          cat notes.md
+      - name: Tag and publish
         run: |
-          git tag -f "$TAG" "$GITHUB_SHA"
-          git push -f origin "refs/tags/$TAG"
-      - name: Create or update the release
-        run: |
-          title="Development build (${GITHUB_SHA::7})"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --title "$title" --notes-file notes.md \
-              --prerelease --latest=false
-            gh release upload "$TAG" artifacts/* --clobber
-          else
-            gh release create "$TAG" artifacts/* --title "$title" --notes-file notes.md \
-              --prerelease --latest=false
-          fi
+          set -euo pipefail
+          git tag "v${VERSION}" "$GITHUB_SHA"
+          git push origin "refs/tags/v${VERSION}"
+          gh release create "v${VERSION}" artifacts/* \
+            --title "Cool Metronome ${VERSION}" \
+            --notes-file notes.md \
+            --latest
+      - name: Remove the old rolling "dev" release
+        run: gh release delete dev --cleanup-tag --yes || true
