@@ -67,6 +67,7 @@ pub enum WindowAction {
     /// The meter constructor window.
     OpenMeter,
     OpenPresets,
+    HideToTray,
 }
 
 /// The right-click menu of the window (empty areas, the title bar, the
@@ -576,7 +577,14 @@ impl View<'_> {
 
     /// The custom title bar: logo, name, pin, tray, minimize, close.
     /// Dragging moves the window, a double-click switches to compact mode.
-    pub fn title_bar(&mut self, ui: &mut Ui, rect: Rect, pinned: bool) -> Option<WindowAction> {
+    /// `tray`: the tray icon exists, so "hide to tray" works.
+    pub fn title_bar(
+        &mut self,
+        ui: &mut Ui,
+        rect: Rect,
+        pinned: bool,
+        tray: bool,
+    ) -> Option<WindowAction> {
         let mut action = None;
         // The drag area goes first so the buttons on top of it win.
         let bar = ui.interact(rect, Id::unique("title-bar"), Sense::click_and_drag());
@@ -637,10 +645,16 @@ impl View<'_> {
         {
             action = Some(WindowAction::Minimize);
         }
-        // Tray arrives in stage 6: shown, but inactive.
+        // Without a system tray the button stays, inactive.
         let label = self.i18n.tr("window-tray");
-        self.bar_button(ui, button(2.0), Icon::Tray, &label, false, false)
-            .on_hover_text(self.i18n.tr("window-tray-later"));
+        let hide = self.bar_button(ui, button(2.0), Icon::Tray, &label, false, tray);
+        if tray {
+            if hide.clicked() {
+                action = Some(WindowAction::HideToTray);
+            }
+        } else {
+            hide.on_hover_text(self.i18n.tr("window-tray-missing"));
+        }
         let label = self.i18n.tr("window-pin");
         if self
             .bar_button(ui, button(3.0), Icon::Pin, &label, pinned, true)

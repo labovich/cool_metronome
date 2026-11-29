@@ -13,6 +13,7 @@ mod player;
 mod presets;
 mod settings;
 mod theme;
+mod tray;
 mod view;
 
 fn main() -> eframe::Result {
@@ -51,7 +52,12 @@ fn viewport(title: &str, w: &settings::WindowState) -> egui::ViewportBuilder {
         .with_min_inner_size(min)
         // Own title bar and rounded frame (the mockup); transparent corners.
         .with_decorations(false)
-        .with_transparent(true);
+        .with_transparent(true)
+        .with_icon(std::sync::Arc::new(egui::IconData {
+            rgba: icons::app_icon_rgba(64),
+            width: 64,
+            height: 64,
+        }));
     if let Some(pos) = w.position() {
         vp = vp.with_position(pos);
     }

@@ -44,6 +44,9 @@ nanomp3 = "0.2"
 # Native file dialog for choosing samples.
 rfd = { version = "0.18", default-features = false }
 
+# Tray icon with its menu (Linux backends off until Linux is a target).
+tray-icon = { version = "0.27", default-features = false }
+
 # UI strings (Fluent).
 fluent-bundle = "0.16"
 unic-langid = "0.9"

@@ -51,6 +51,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   cells per beat, length by beat or cell (cut last beat), clickable grid.
 - Presets (key P, or the bookmark button): save the current tempo, meter and
   subdivision under a name; apply, update, rename, delete, search.
+- Tray icon with Show/Hide, Play/Stop, Options and Quit; a left click shows or
+  hides the window; the title bar button hides to the tray. The app has its
+  own icon (drawn in code from the logo).
 - Compact mode (440×96): double-click the title bar; expand button or a
   double-click on the strip returns to the full window.
 - Keyboard: Space play/stop, ←/→ ±1 BPM (Shift ±0.1), PgUp/PgDn and Ctrl+←/→ ±6,

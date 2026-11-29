@@ -3,11 +3,17 @@
 
 app-title = Cool Metronome
 
+## Tray
+
+tray-show = Show window
+tray-hide = Hide window
+tray-quit = Quit
+
 ## Window
 
 window-pin = Keep on top
 window-tray = Hide to tray
-window-tray-later = Hiding to the tray arrives in a later version.
+window-tray-missing = This system has no tray.
 window-minimize = Minimize
 window-close = Close
 window-expand = Expand to full window

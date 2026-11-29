@@ -153,3 +153,79 @@ pub fn crisp_center(painter: &Painter, rect: egui::Rect) -> Pos2 {
     let c = rect.center();
     pos2((c.x * ppp).round() / ppp, (c.y * ppp).round() / ppp)
 }
+
+/// The app icon as RGBA pixels (`size`×`size`): the orange logo on a dark
+/// rounded square, anti-aliased. Used for the tray and the window.
+pub fn app_icon_rgba(size: u32) -> Vec<u8> {
+    const BG: [f32; 3] = [22.0, 23.0, 27.0];
+    const FG: [f32; 3] = [255.0, 138.0, 61.0];
+    #[allow(clippy::cast_precision_loss)]
+    let unit = 24.0 / size as f32; // view-box units per pixel
+    let half_stroke = 1.35;
+    let segments: Vec<((f32, f32), (f32, f32))> = paths(Icon::Logo)
+        .iter()
+        .flat_map(|p| p.windows(2).map(|w| (w[0], w[1])))
+        .collect();
+    let mut out = Vec::with_capacity((size * size * 4) as usize);
+    for py in 0..size {
+        for px in 0..size {
+            #[allow(clippy::cast_precision_loss)]
+            let (x, y) = ((px as f32 + 0.5) * unit, (py as f32 + 0.5) * unit);
+            // Rounded square 0.5…23.5 with radius 5.
+            let (cx, cy) = (x.clamp(5.5, 18.5), y.clamp(5.5, 18.5));
+            let d_bg = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt() - 5.0;
+            let bg = (0.5 - d_bg / unit).clamp(0.0, 1.0);
+            let d_fg = segments
+                .iter()
+                .map(|(a, b)| segment_distance((x, y), *a, *b))
+                .fold(f32::MAX, f32::min);
+            let fg = (0.5 + (half_stroke - d_fg) / unit).clamp(0.0, 1.0);
+            let alpha = bg.max(fg);
+            let mix = |i: usize| {
+                let c = if alpha > 0.0 {
+                    BG[i] + (FG[i] - BG[i]) * (fg / alpha).min(1.0)
+                } else {
+                    0.0
+                };
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let v = c.round().clamp(0.0, 255.0) as u8;
+                v
+            };
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let a = (alpha * 255.0).round() as u8;
+            out.extend([mix(0), mix(1), mix(2), a]);
+        }
+    }
+    out
+}
+
+fn segment_distance(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (abx, aby) = (b.0 - a.0, b.1 - a.1);
+    let (apx, apy) = (p.0 - a.0, p.1 - a.1);
+    let len2 = abx * abx + aby * aby;
+    let t = if len2 > 0.0 {
+        ((apx * abx + apy * aby) / len2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let (dx, dy) = (apx - t * abx, apy - t * aby);
+    (dx * dx + dy * dy).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_icon_pixels() {
+        let size = 32;
+        let px = app_icon_rgba(size);
+        assert_eq!(px.len(), (size * size * 4) as usize);
+        let at = |x: u32, y: u32| &px[((y * size + x) * 4) as usize..][..4];
+        assert_eq!(at(0, 0)[3], 0, "transparent corner");
+        assert_eq!(at(16, 2)[3], 255, "inside the square");
+        // A point on the pendulum line (12,15)–(17,6) is orange.
+        let p = at(19, 14);
+        assert!(p[0] > 200 && p[2] < 120, "{p:?}");
+    }
+}

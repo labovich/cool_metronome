@@ -12,6 +12,7 @@ use crate::settings::{
     VolumeSettings, WindowState,
 };
 use crate::theme::{self, Palette};
+use crate::tray::{Tray, TrayCommand};
 use crate::view::{TITLE_H, TempoEdit, View, WindowAction, window_menu};
 use cm_core::{Meter, Rhythm};
 use egui::{
@@ -57,6 +58,9 @@ pub struct MetronomeApp {
     meter_window: MeterWindow,
     presets: Presets,
     presets_window: PresetsWindow,
+    tray: Option<Tray>,
+    /// The window is hidden to the tray.
+    hidden: bool,
     /// The theme last handed to egui.
     applied_theme: Option<ThemeChoice>,
 }
@@ -72,10 +76,14 @@ impl MetronomeApp {
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
         ctx.set_zoom_factor(settings.window.zoom.clamp(ZOOM_MIN, ZOOM_MAX));
         let m = &settings.metronome;
+        let i18n = I18n::english();
+        let tray = Tray::new(&ctx, &i18n, (crate::icons::app_icon_rgba(32), 32));
         let waker = cm_audio::Waker::new(move || ctx.request_repaint());
         Self {
             player: Player::new(waker, m.tempo(), m.meter(), m.subdivision(), m.volume()),
-            i18n: I18n::english(),
+            i18n,
+            tray,
+            hidden: false,
             rhythms: Rhythm::builtin(),
             tempo_edit: None,
             wheel: Wheel::default(),
@@ -93,6 +101,38 @@ impl MetronomeApp {
             presets: Presets::open(),
             presets_window: PresetsWindow::default(),
             applied_theme: None,
+        }
+    }
+
+    /// Hides the window to the tray, or shows it again in front.
+    fn set_hidden(&mut self, ctx: &egui::Context, hidden: bool) {
+        self.hidden = hidden;
+        ctx.send_viewport_cmd(ViewportCommand::Visible(!hidden));
+        if !hidden {
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
+        }
+    }
+
+    /// Commands from the tray menu and icon (also while hidden).
+    fn handle_tray(&mut self, ctx: &egui::Context) {
+        let Some(tray) = &self.tray else {
+            return;
+        };
+        let commands: Vec<TrayCommand> = tray.commands().collect();
+        for command in commands {
+            match command {
+                TrayCommand::ToggleWindow => self.set_hidden(ctx, !self.hidden),
+                TrayCommand::TogglePlay => self.player.toggle(),
+                TrayCommand::Options => {
+                    self.set_hidden(ctx, false);
+                    self.options.open = true;
+                }
+                TrayCommand::Quit => ctx.send_viewport_cmd(ViewportCommand::Close),
+            }
+        }
+        if let Some(tray) = &mut self.tray {
+            tray.update(!self.hidden, self.player.is_playing(), &self.i18n);
         }
     }
 
@@ -233,6 +273,7 @@ impl MetronomeApp {
             WindowAction::OpenOptions => self.options.open = true,
             WindowAction::OpenMeter => self.meter_window.open = true,
             WindowAction::OpenPresets => self.presets_window.open = true,
+            WindowAction::HideToTray => self.set_hidden(ctx, true),
             WindowAction::TogglePin => {
                 self.pinned = !self.pinned;
                 let level = if self.pinned {
@@ -263,6 +304,7 @@ impl eframe::App for MetronomeApp {
     /// Runs on every pass, also while the window is minimized or hidden
     /// (then `ui` is skipped), so the audio housekeeping never stalls.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_tray(ctx);
         self.player.tick();
         let now = Instant::now();
         let settings = self.snapshot(ctx);
@@ -316,7 +358,8 @@ impl eframe::App for MetronomeApp {
                     action = view.show_compact(ui, rect).or(action);
                 } else {
                     let (title, content) = rect.split_top_bottom_at_y(rect.top() + TITLE_H);
-                    action = view.title_bar(ui, title, self.pinned).or(action);
+                    let tray = self.tray.is_some();
+                    action = view.title_bar(ui, title, self.pinned, tray).or(action);
                     action = view.show(ui, content).or(action);
                     resize_grips(ui, rect);
                 }
