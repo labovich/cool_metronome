@@ -45,7 +45,7 @@ nanomp3 = "0.2"
 rfd = { version = "0.18", default-features = false }
 
 # Tray icon with its menu (Linux backends off until Linux is a target).
-tray-icon = { version = "0.27", default-features = false }
+tray-icon = { version = "0.28", default-features = false }
 
 # UI strings (Fluent).
 fluent-bundle = "0.16"
